@@ -27,6 +27,8 @@ interface GraphNode {
   color: string
   x?: number
   y?: number
+  vx?: number
+  vy?: number
 }
 
 interface GraphLink {
@@ -49,10 +51,11 @@ export default function Home() {
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] })
   const [filteredData, setFilteredData] = useState<GraphData>({ nodes: [], links: [] })
   const [isLoading, setIsLoading] = useState(true)
-  const [hoveredNode, setHoveredNode] = useState<GraphNode | null>(null)
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
   const [selectedFamilies, setSelectedFamilies] = useState<string[]>([])
   const [selectedProfessions, setSelectedProfessions] = useState<string[]>([])
-  const [showFilters, setShowFilters] = useState(false)
+  const [showFamiliesFilter, setShowFamiliesFilter] = useState(false)
+  const [showProfessionsFilter, setShowProfessionsFilter] = useState(false)
   const [allFamilies, setAllFamilies] = useState<string[]>([])
   const [allProfessions, setAllProfessions] = useState<string[]>([])
   const graphRef = useRef<any>(null)
@@ -66,10 +69,12 @@ export default function Home() {
 
         const nodes: GraphNode[] = []
         const links: GraphLink[] = []
+        const nodeMap = new Map<string, GraphNode>()
 
         const families = new Set<string>()
         const professions = new Set<string>()
 
+        // First pass: create all nodes
         familiesData.forEach((family, familyIndex) => {
           families.add(family.family_name)
           family.members.forEach((member, memberIndex) => {
@@ -85,19 +90,20 @@ export default function Home() {
               bio: member.bio,
               connections: member.connections,
               family: family.family_name,
-              val: 6,
-              color: getNodeColor(member.profession),
-              x: Math.random() * 800,
-              y: Math.random() * 600
+              val: 8,
+              color: getNodeColor(member.profession)
             }
             nodes.push(node)
+            nodeMap.set(nodeId, node)
           })
         })
 
+        // Second pass: create links
         familiesData.forEach((family, familyIndex) => {
           family.members.forEach((member, memberIndex) => {
             const sourceId = `${familyIndex}-${memberIndex}`
 
+            // Link family members (same family)
             family.members.forEach((otherMember, otherIndex) => {
               if (memberIndex !== otherIndex) {
                 const targetId = `${familyIndex}-${otherIndex}`
@@ -105,24 +111,37 @@ export default function Home() {
                   source: sourceId,
                   target: targetId,
                   type: 'family',
-                  strength: 0.3,
+                  strength: 0.5,
                   color: '#d1d5db'
                 })
               }
             })
 
+            // Link based on connections (cross-family relationships)
             member.connections.forEach(connection => {
-              const connectionText = connection.toLowerCase()
-              nodes.forEach(node => {
-                if (node.id !== sourceId && connectionText.includes(node.name.toLowerCase())) {
-                  links.push({
-                    source: sourceId,
-                    target: node.id,
-                    type: 'relationship',
-                    strength: 0.8,
-                    relationship: connection,
-                    color: '#9ca3af'
-                  })
+              const connectionLower = connection.toLowerCase()
+              nodes.forEach(targetNode => {
+                if (targetNode.id !== sourceId) {
+                  const targetNameLower = targetNode.name.toLowerCase()
+                  if (connectionLower.includes(targetNameLower) || targetNameLower.includes(connectionLower)) {
+                    // Check if link already exists
+                    const linkExists = links.some(l => 
+                      ((typeof l.source === 'string' ? l.source : (l.source as GraphNode).id) === sourceId &&
+                       (typeof l.target === 'string' ? l.target : (l.target as GraphNode).id) === targetNode.id) ||
+                      ((typeof l.source === 'string' ? l.source : (l.source as GraphNode).id) === targetNode.id &&
+                       (typeof l.target === 'string' ? l.target : (l.target as GraphNode).id) === sourceId)
+                    )
+                    if (!linkExists) {
+                      links.push({
+                        source: sourceId,
+                        target: targetNode.id,
+                        type: 'relationship',
+                        strength: 0.8,
+                        relationship: connection,
+                        color: '#9ca3af'
+                      })
+                    }
+                  }
                 }
               })
             })
@@ -144,7 +163,7 @@ export default function Home() {
     loadData()
   }, [])
 
-  // Filter data
+  // Filter data based on search and selections
   useEffect(() => {
     let filteredNodes = graphData.nodes
 
@@ -177,7 +196,12 @@ export default function Home() {
     })
 
     setFilteredData({ nodes: filteredNodes, links: filteredLinks })
-  }, [searchTerm, selectedFamilies, selectedProfessions, graphData])
+    
+    // Clear selected node if it's filtered out
+    if (selectedNode && !filteredNodeIds.has(selectedNode.id)) {
+      setSelectedNode(null)
+    }
+  }, [searchTerm, selectedFamilies, selectedProfessions, graphData, selectedNode])
 
   const getNodeColor = (profession: string): string => {
     const professionLower = profession.toLowerCase()
@@ -191,33 +215,61 @@ export default function Home() {
 
   const handleNodeClick = useCallback((node: GraphNode) => {
     setSelectedNode(node)
-    if (graphRef.current) {
-      graphRef.current.centerAt(node.x, node.y, 1000)
-      graphRef.current.zoom(2, 1000)
+    // Center and zoom to the clicked node
+    if (graphRef.current && node.x !== undefined && node.y !== undefined) {
+      graphRef.current.centerAt(node.x, node.y, 800)
+      graphRef.current.zoom(2.5, 800)
     }
   }, [])
 
   const renderCustomNode = useCallback((node: GraphNode, ctx: CanvasRenderingContext2D, globalScale: number) => {
     const radius = node.val
+    const isSelected = selectedNode && selectedNode.id === node.id
+    const isHovered = hoveredNodeId === node.id
 
-    if ((hoveredNode && hoveredNode.id === node.id) || (selectedNode && selectedNode.id === node.id)) {
-      ctx.shadowColor = '#374151'
-      ctx.shadowBlur = 10
-    } else {
-      ctx.shadowBlur = 0
+    // Draw shadow for selected/hovered nodes
+    if (isSelected || isHovered) {
+      ctx.shadowColor = '#1f2937'
+      ctx.shadowBlur = 15
+      ctx.shadowOffsetX = 0
+      ctx.shadowOffsetY = 0
     }
 
+    // Draw main circle
     ctx.beginPath()
     ctx.arc(node.x || 0, node.y || 0, radius, 0, 2 * Math.PI, false)
     ctx.fillStyle = node.color
     ctx.fill()
 
-    ctx.strokeStyle = selectedNode && selectedNode.id === node.id ? '#1f2937' : '#9ca3af'
-    ctx.lineWidth = selectedNode && selectedNode.id === node.id ? 2 / globalScale : 1 / globalScale
+    // Draw border
+    ctx.strokeStyle = isSelected ? '#1f2937' : '#9ca3af'
+    ctx.lineWidth = isSelected ? 3 / globalScale : 2 / globalScale
     ctx.stroke()
 
+    // Draw inner highlight for visual depth
+    ctx.beginPath()
+    ctx.arc((node.x || 0) - radius / 3, (node.y || 0) - radius / 3, radius / 3, 0, 2 * Math.PI, false)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'
+    ctx.fill()
+
+    // Reset shadow
     ctx.shadowBlur = 0
-  }, [hoveredNode, selectedNode])
+
+    // Draw label for larger scales
+    if (globalScale > 0.8) {
+      const label = node.name
+      const fontSize = Math.max(10, 12 / globalScale)
+      ctx.font = `${fontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillStyle = '#1f2937'
+      ctx.fillText(label, node.x || 0, (node.y || 0) + radius + 12)
+    }
+  }, [selectedNode, hoveredNodeId])
+
+  const handleNodeHover = useCallback((node: GraphNode | null) => {
+    setHoveredNodeId(node ? node.id : null)
+  }, [])
 
   const hasActiveFilters = searchTerm || selectedFamilies.length > 0 || selectedProfessions.length > 0
 
@@ -273,13 +325,13 @@ export default function Home() {
             {/* Families Filter */}
             <div>
               <button
-                onClick={() => setShowFilters(!showFilters)}
+                onClick={() => setShowFamiliesFilter(!showFamiliesFilter)}
                 className="flex items-center justify-between w-full text-sm font-semibold text-gray-900 hover:text-gray-600"
               >
                 <span>Families ({allFamilies.length})</span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 transition-transform ${showFamiliesFilter ? 'rotate-180' : ''}`} />
               </button>
-              {showFilters && (
+              {showFamiliesFilter && (
                 <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
                   {allFamilies.map(family => (
                     <label key={family} className="flex items-center space-x-2 cursor-pointer">
@@ -305,13 +357,13 @@ export default function Home() {
             {/* Professions Filter */}
             <div>
               <button
-                onClick={() => setShowFilters(!showFilters)}
+                onClick={() => setShowProfessionsFilter(!showProfessionsFilter)}
                 className="flex items-center justify-between w-full text-sm font-semibold text-gray-900 hover:text-gray-600"
               >
                 <span>Professions ({allProfessions.length})</span>
-                <ChevronDown className={`w-4 h-4 transition-transform ${showFilters ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 transition-transform ${showProfessionsFilter ? 'rotate-180' : ''}`} />
               </button>
-              {showFilters && (
+              {showProfessionsFilter && (
                 <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
                   {allProfessions.map(profession => (
                     <label key={profession} className="flex items-center space-x-2 cursor-pointer">
@@ -361,6 +413,7 @@ export default function Home() {
                         setSearchTerm('')
                         setSelectedFamilies([])
                         setSelectedProfessions([])
+                        setSelectedNode(null)
                       }}
                       variant="outline"
                       size="sm"
@@ -385,14 +438,20 @@ export default function Home() {
                 graphData={filteredData}
                 nodeCanvasObject={renderCustomNode}
                 linkColor={(link) => (link as GraphLink).color || '#e5e7eb'}
-                linkWidth={1}
+                linkWidth={1.5}
                 onNodeClick={handleNodeClick}
-                onNodeHover={setHoveredNode}
+                onNodeHover={handleNodeHover}
                 backgroundColor="#ffffff"
-                nodeRelSize={5}
+                nodeRelSize={6}
                 linkDirectionalParticles={0}
                 cooldownTicks={100}
-                onEngineStop={() => graphRef.current?.zoomToFit(400)}
+                d3AlphaDecay={0.02}
+                d3VelocityDecay={0.3}
+                onEngineStop={() => {
+                  if (graphRef.current) {
+                    graphRef.current.zoomToFit(400)
+                  }
+                }}
               />
             </div>
           </div>
@@ -432,6 +491,15 @@ export default function Home() {
                     </div>
                   </div>
                 )}
+
+                <Button
+                  onClick={() => setSelectedNode(null)}
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                >
+                  Close
+                </Button>
               </div>
             ) : (
               <div className="p-6 space-y-6">
@@ -440,6 +508,16 @@ export default function Home() {
                   <p className="text-sm text-gray-700 leading-relaxed">
                     This encyclopedia documents the interconnected relationships within prominent Bollywood families. Click on any node in the graph to view detailed information about family members and their connections across cinema, business, and politics.
                   </p>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">How to Use</h3>
+                  <ul className="text-sm text-gray-700 space-y-2 list-disc list-inside">
+                    <li>Click on any node to view member details</li>
+                    <li>Use the search bar to find specific people or families</li>
+                    <li>Filter by family or profession using the sidebar</li>
+                    <li>Hover over nodes to see connections</li>
+                  </ul>
                 </div>
 
                 <div>
@@ -464,6 +542,20 @@ export default function Home() {
                     <div className="flex items-center space-x-2">
                       <div className="w-3 h-3 bg-gray-200 rounded-full"></div>
                       <span className="text-sm text-gray-700">Politicians</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Connection Types</h3>
+                  <div className="space-y-2">
+                    <div className="flex items-center space-x-2">
+                      <div className="h-px w-4 bg-gray-300"></div>
+                      <span className="text-sm text-gray-700">Family Relations</span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <div className="h-px w-4 bg-gray-500"></div>
+                      <span className="text-sm text-gray-700">Cross-Family Links</span>
                     </div>
                   </div>
                 </div>

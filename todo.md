@@ -83,3 +83,12 @@
 - [x] Update info panels with wiki-style formatting
 - [x] Implement simple typography hierarchy
 - [x] Remove glassmorphism effects
+
+
+## Node & Connection Fixes
+- [x] Debug node click functionality
+- [x] Fix node selection and highlighting
+- [x] Improve connection line rendering
+- [x] Add proper node hover effects
+- [x] Ensure info panel updates on node selection
+- [x] Test node interactions across all browsers
