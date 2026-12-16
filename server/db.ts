@@ -1,6 +1,21 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, asc, inArray, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users, familyFiles, InsertFamilyFile } from "../drizzle/schema";
+import {
+  InsertUser,
+  users,
+  familyFiles,
+  InsertFamilyFile,
+  families,
+  people,
+  relationships,
+  relationshipEvidence,
+  sources,
+  type DbFamily,
+  type DbPerson,
+  type DbRelationship,
+  type DbRelationshipEvidence,
+  type DbSource,
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -126,4 +141,66 @@ export async function deleteFamilyFile(fileId: number) {
   return await db.delete(familyFiles).where(eq(familyFiles.id, fileId));
 }
 
-// TODO: add feature queries here as your schema grows.
+// --- Phase 2: core domain queries ---
+
+export async function getFamilies(): Promise<DbFamily[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(families).orderBy(asc(families.name));
+}
+
+export async function getFamilyBySlug(slug: string): Promise<DbFamily | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(families).where(eq(families.slug, slug)).limit(1);
+  return rows[0];
+}
+
+export async function getPeople(): Promise<DbPerson[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return await db.select().from(people).orderBy(asc(people.name));
+}
+
+export async function getPersonBySlug(slug: string): Promise<DbPerson | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(people).where(eq(people.slug, slug)).limit(1);
+  return rows[0];
+}
+
+export async function getPeopleByFamilyId(familyId: number): Promise<DbPerson[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return await db
+    .select()
+    .from(people)
+    .where(eq(people.familyId, familyId))
+    .orderBy(asc(people.name));
+}
+
+export async function getRelationshipsForPerson(personId: number): Promise<DbRelationship[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return await db
+    .select()
+    .from(relationships)
+    .where(
+      or(eq(relationships.fromPersonId, personId), eq(relationships.toPersonId, personId)),
+    );
+}
+
+export async function getEvidenceForRelationship(relationshipId: number): Promise<DbRelationshipEvidence[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return await db
+    .select()
+    .from(relationshipEvidence)
+    .where(eq(relationshipEvidence.relationshipId, relationshipId));
+}
+
+export async function getSourcesByIds(ids: number[]): Promise<DbSource[]> {
+  const db = await getDb();
+  if (!db || ids.length === 0) return [];
+  return await db.select().from(sources).where(inArray(sources.id, ids));
+}

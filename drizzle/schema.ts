@@ -43,4 +43,93 @@ export const familyFiles = mysqlTable("family_files", {
 export type FamilyFile = typeof familyFiles.$inferSelect;
 export type InsertFamilyFile = typeof familyFiles.$inferInsert;
 
-// TODO: Add your tables here
+/**
+ * Core domain tables for the nepotism / influence knowledge graph.
+ * Phase 2 introduces typed people / families / relationships / sources.
+ */
+
+export const families = mysqlTable("families", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 190 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  summary: text("summary"),
+  domainFocus: varchar("domainFocus", { length: 64 }), // e.g. "Bollywood", "Politics"
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DbFamily = typeof families.$inferSelect;
+export type InsertDbFamily = typeof families.$inferInsert;
+
+export const people = mysqlTable("people", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 190 }).notNull().unique(),
+  name: varchar("name", { length: 255 }).notNull(),
+  familyId: int("familyId"), // optional for non-dynasty entities
+  aliases: text("aliases"), // JSON array of strings
+  domains: text("domains"), // JSON array of domains, e.g. ["Bollywood"]
+  roles: text("roles"), // JSON array of role labels
+  bio: text("bio"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DbPerson = typeof people.$inferSelect;
+export type InsertDbPerson = typeof people.$inferInsert;
+
+export const sources = mysqlTable("sources", {
+  id: int("id").autoincrement().primaryKey(),
+  title: text("title").notNull(),
+  url: varchar("url", { length: 1024 }),
+  publication: varchar("publication", { length: 255 }),
+  publishedAt: varchar("publishedAt", { length: 32 }), // ISO date string when available
+  reliability: mysqlEnum("reliability", ["A", "B", "C"]).default("B").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DbSource = typeof sources.$inferSelect;
+export type InsertDbSource = typeof sources.$inferInsert;
+
+export const relationships = mysqlTable("relationships", {
+  id: int("id").autoincrement().primaryKey(),
+  fromPersonId: int("fromPersonId").notNull(),
+  toPersonId: int("toPersonId").notNull(),
+  relationshipType: mysqlEnum("relationshipType", [
+    "parent",
+    "child",
+    "sibling",
+    "spouse",
+    "relative",
+    "collaborator",
+    "employer",
+    "employee",
+    "boardMember",
+    "founder",
+    "owner",
+    "appointedBy",
+    "adviser",
+    "other",
+  ]).notNull(),
+  label: varchar("label", { length: 255 }), // human-readable label, optional
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DbRelationship = typeof relationships.$inferSelect;
+export type InsertDbRelationship = typeof relationships.$inferInsert;
+
+export const relationshipEvidence = mysqlTable("relationship_evidence", {
+  id: int("id").autoincrement().primaryKey(),
+  relationshipId: int("relationshipId").notNull(),
+  sourceId: int("sourceId").notNull(),
+  quote: text("quote"),
+  confidence: mysqlEnum("confidence", ["low", "medium", "high"]).default("medium").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DbRelationshipEvidence = typeof relationshipEvidence.$inferSelect;
+export type InsertDbRelationshipEvidence = typeof relationshipEvidence.$inferInsert;

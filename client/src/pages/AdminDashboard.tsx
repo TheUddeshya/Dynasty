@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Upload, Trash2, FileText, Image as ImageIcon, File } from 'lucide-react';
 import { toast } from 'sonner';
+import { EmptyState } from '@/shared/ui/EmptyState';
+import { SectionHeader } from '@/shared/ui/SectionHeader';
 
 export default function AdminDashboard() {
   const { user, loading } = useAuth();
@@ -24,24 +26,20 @@ export default function AdminDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 flex items-center justify-center">
-        <div className="text-white">Loading...</div>
-      </div>
+      <div className="py-10 text-sm text-muted-foreground">Loading…</div>
     );
   }
 
   if (!user || user.role !== 'admin') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 flex items-center justify-center">
-        <Card className="backdrop-blur-md bg-white/10 border-white/20 text-white">
-          <CardHeader>
-            <CardTitle>Access Denied</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p>You need admin privileges to access this dashboard.</p>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Access denied</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          You need admin privileges to access this dashboard.
+        </CardContent>
+      </Card>
     );
   }
 
@@ -104,22 +102,20 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="backdrop-blur-md bg-white/10 border border-white/20 rounded-2xl p-6">
-          <h1 className="text-3xl font-bold text-white mb-2">Admin Dashboard</h1>
-          <p className="text-white/70">Manage family member files and media</p>
-        </div>
+    <div className="space-y-6">
+      <SectionHeader
+        title="Admin"
+        subtitle="Manage uploaded media and files."
+      />
 
-        {/* Upload Section */}
-        <Card className="backdrop-blur-md bg-white/10 border-white/20 text-white">
+      {/* Upload Section */}
+      <Card>
           <CardHeader>
             <CardTitle className="flex items-center space-x-2">
               <Upload className="w-5 h-5" />
               <span>Upload File</span>
             </CardTitle>
-            <CardDescription className="text-white/70">
+            <CardDescription>
               Upload images, documents, or text files for family members
             </CardDescription>
           </CardHeader>
@@ -131,7 +127,6 @@ export default function AdminDashboard() {
                   placeholder="e.g., Amitabh Bachchan"
                   value={familyMemberName}
                   onChange={(e) => setFamilyMemberName(e.target.value)}
-                  className="bg-white/20 border-white/30 text-white placeholder:text-white/60"
                 />
               </div>
               <div>
@@ -139,11 +134,11 @@ export default function AdminDashboard() {
                 <select
                   value={fileType}
                   onChange={(e) => setFileType(e.target.value as 'image' | 'document' | 'text')}
-                  className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-md text-white"
+                  className="w-full px-3 py-2 border rounded-md bg-background"
                 >
-                  <option value="image" className="bg-gray-900">Image</option>
-                  <option value="document" className="bg-gray-900">Document</option>
-                  <option value="text" className="bg-gray-900">Text</option>
+                  <option value="image">Image</option>
+                  <option value="document">Document</option>
+                  <option value="text">Text</option>
                 </select>
               </div>
             </div>
@@ -153,10 +148,10 @@ export default function AdminDashboard() {
               <input
                 type="file"
                 onChange={handleFileSelect}
-                className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-md text-white file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-white/30 file:text-white hover:file:bg-white/40"
+                className="w-full px-3 py-2 border rounded-md bg-background file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-secondary file:text-secondary-foreground hover:file:bg-secondary/80"
               />
               {selectedFile && (
-                <p className="text-sm text-white/70 mt-2">Selected: {selectedFile.name}</p>
+                <p className="text-sm text-muted-foreground mt-2">Selected: {selectedFile.name}</p>
               )}
             </div>
 
@@ -166,7 +161,7 @@ export default function AdminDashboard() {
                 placeholder="Add notes or description about this file..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3 py-2 bg-white/20 border border-white/30 rounded-md text-white placeholder:text-white/60 resize-none"
+                className="w-full px-3 py-2 border rounded-md bg-background resize-none"
                 rows={3}
               />
             </div>
@@ -174,52 +169,52 @@ export default function AdminDashboard() {
             <Button
               onClick={handleUpload}
               disabled={uploading || !selectedFile || !familyMemberName}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+              className="w-full"
             >
               {uploading ? 'Uploading...' : 'Upload File'}
             </Button>
           </CardContent>
         </Card>
 
-        {/* Files List */}
-        <Card className="backdrop-blur-md bg-white/10 border-white/20 text-white">
+      {/* Files List */}
+      <Card>
           <CardHeader>
             <CardTitle>Uploaded Files</CardTitle>
-            <CardDescription className="text-white/70">
+            <CardDescription>
               Total files: {filesQuery.data?.length || 0}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {filesQuery.isLoading ? (
-              <p className="text-white/70">Loading files...</p>
+              <p className="text-muted-foreground">Loading files...</p>
             ) : filesQuery.data && filesQuery.data.length > 0 ? (
               <div className="space-y-2 max-h-96 overflow-y-auto">
                 {filesQuery.data.map((file) => (
                   <div
                     key={file.id}
-                    className="flex items-center justify-between p-3 bg-white/10 border border-white/20 rounded-lg"
+                    className="flex items-center justify-between p-3 border rounded-lg"
                   >
                     <div className="flex items-center space-x-3 flex-1">
                       {getFileIcon(file.fileType)}
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{file.fileName}</p>
-                        <p className="text-sm text-white/70">
+                        <p className="text-sm text-muted-foreground">
                           {file.familyMemberName} • {new Date(file.uploadedAt).toLocaleDateString()}
                         </p>
                         {file.description && (
-                          <p className="text-xs text-white/60 mt-1">{file.description}</p>
+                          <p className="text-xs text-muted-foreground mt-1">{file.description}</p>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center space-x-2">
-                      <Badge variant="secondary" className="bg-white/20 text-white border-white/30 text-xs capitalize">
+                      <Badge variant="secondary" className="text-xs capitalize">
                         {file.fileType}
                       </Badge>
                       <Button
                         onClick={() => handleDelete(file.id)}
                         variant="ghost"
                         size="sm"
-                        className="text-red-400 hover:text-red-300 hover:bg-red-500/20"
+                        className="text-red-600 hover:text-red-700"
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -228,11 +223,13 @@ export default function AdminDashboard() {
                 ))}
               </div>
             ) : (
-              <p className="text-white/70 text-center py-8">No files uploaded yet</p>
+              <EmptyState
+                title="No files uploaded yet"
+                description="Upload images, documents, or text files to build richer profiles."
+              />
             )}
           </CardContent>
         </Card>
-      </div>
     </div>
   );
 }
